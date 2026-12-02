@@ -414,6 +414,27 @@ xcodebuild -project "T7 Speed Restore.xcodeproj" \
 Built `.app` lives in
 `~/Library/Developer/Xcode/DerivedData/T7_Speed_Restore-*/Build/Products/Debug/T7 Speed Restore.app`.
 
+### Release build (universal)
+
+Debug sets `ONLY_ACTIVE_ARCH = YES`, so a Debug build made on an Apple
+silicon Mac is arm64-only and will not open on an Intel Mac. 1.0.4 shipped
+that way. Release DMGs are built from the Release configuration for both
+architectures, ad-hoc signed:
+
+```bash
+xcodebuild -project "T7 Speed Restore.xcodeproj" \
+    -scheme "T7 Speed Restore" \
+    -configuration Release \
+    ONLY_ACTIVE_ARCH=NO ARCHS="arm64 x86_64" \
+    CODE_SIGN_IDENTITY="-" CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="" \
+    build
+```
+
+Check both binaries in `Contents/MacOS` with `lipo -archs` before
+packaging: each must print `x86_64 arm64`. The release asset must be named
+`T7-Speed-Restore.dmg`, because fixt7.com links to
+`releases/latest/download/T7-Speed-Restore.dmg`.
+
 ### Testing without a T7 (disk image rig)
 
 A sparse disk image passes every detector check except the model name

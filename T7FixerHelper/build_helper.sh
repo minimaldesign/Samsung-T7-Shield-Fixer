@@ -26,27 +26,38 @@ if [ ${#SOURCES[@]} -eq 0 ]; then
     exit 1
 fi
 
-# Pick an arch. Xcode passes ARCHS which may contain multiple (e.g. "arm64 x86_64").
-# For the helper we compile for the first arch only; lipo-merge later if needed.
-ARCH="${ARCHS%% *}"
-if [ -z "$ARCH" ] || [ "$ARCH" = "undefined_arch" ]; then
-    ARCH="$(uname -m)"
+# Xcode passes ARCHS, which may hold several (e.g. "arm64 x86_64"). Compile
+# the helper once per arch and merge the slices with lipo, so a universal
+# app gets a universal helper.
+BUILD_ARCHS="${ARCHS:-}"
+if [ -z "$BUILD_ARCHS" ] || [ "$BUILD_ARCHS" = "undefined_arch" ]; then
+    BUILD_ARCHS="$(uname -m)"
 fi
 
 DEPLOY_TARGET="${MACOSX_DEPLOYMENT_TARGET:-15.7}"
 
-echo "Building helper: arch=$ARCH target=macos$DEPLOY_TARGET"
+SLICE_DIR="$(mktemp -d)"
+trap 'rm -rf "$SLICE_DIR"' EXIT
+SLICES=()
 
-xcrun -sdk macosx swiftc \
-    -target "${ARCH}-apple-macos${DEPLOY_TARGET}" \
-    -O \
-    -emit-executable \
-    -o "$HELPER_OUT" \
-    -Xlinker -sectcreate \
-    -Xlinker __TEXT \
-    -Xlinker __info_plist \
-    -Xlinker "${HELPER_SRC}/Info.plist" \
-    "${SOURCES[@]}"
+for ARCH in $BUILD_ARCHS; do
+    echo "Building helper: arch=$ARCH target=macos$DEPLOY_TARGET"
+
+    xcrun -sdk macosx swiftc \
+        -target "${ARCH}-apple-macos${DEPLOY_TARGET}" \
+        -O \
+        -emit-executable \
+        -o "${SLICE_DIR}/${ARCH}" \
+        -Xlinker -sectcreate \
+        -Xlinker __TEXT \
+        -Xlinker __info_plist \
+        -Xlinker "${HELPER_SRC}/Info.plist" \
+        "${SOURCES[@]}"
+
+    SLICES+=("${SLICE_DIR}/${ARCH}")
+done
+
+xcrun lipo -create "${SLICES[@]}" -output "$HELPER_OUT"
 
 cp -f "${HELPER_SRC}/${HELPER_NAME}.plist" "${LAUNCHD_DEST_DIR}/${HELPER_NAME}.plist"
 
