@@ -18,6 +18,7 @@ The fix is not permanent. The slowdown is a firmware-level issue with the T7 ser
 
 ## Requirements
 
+- A Mac with Apple silicon or an Intel processor. Intel support is new in 1.0.5.
 - macOS 14 (Sonoma) or later
 - A Samsung T7 SSD. Tested on the T7 Shield only. The plain T7 and the T7 Touch should work too if they have the same bug.
 - The drive must be formatted as **APFS** (the default when you first set it up on a Mac). **exFAT and NTFS drives are not supported.**
